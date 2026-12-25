@@ -23,7 +23,6 @@ async def sub_menu(
     tariff_repo: TariffRepository,
     state: FSMContext,
 ):
-    await callback.answer()
     await state.clear()
     await state.set_state(
         OrderTariffStates.extend_subscription,
@@ -64,3 +63,4 @@ async def sub_menu(
             user_sub, is_tariff_active=is_tariff_active
         ),
     )
+    await callback.answer()

@@ -4,6 +4,8 @@ from typing import Self
 import yaml
 from pydantic import BaseModel, Field, HttpUrl
 
+DEFAULT_INSTRUCTIONS_PATH = Path(__file__).resolve().parent / "instructions.yaml"
+
 
 class DownloadLink(BaseModel):
     name: str = Field(..., description="Текст на кнопке ссылки")
@@ -28,7 +30,8 @@ class PlatformInstructionsConfig(BaseModel):
 
     @classmethod
     def load_from_yaml(
-        cls, file_path: str | Path = "src/common/instructions.yaml"
+        cls,
+        file_path: str | Path = DEFAULT_INSTRUCTIONS_PATH,
     ) -> Self:
         path = Path(file_path)
         if not path.exists():

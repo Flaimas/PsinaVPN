@@ -65,7 +65,7 @@ async def process_tariff_select(
         OrderTariffStates.buy_subscription,
         OrderTariffStates.extend_subscription,
         OrderTariffStates.change_subscription,
-        OrderTariffStates,
+        OrderTariffStates.waiting_for_payment,
     ),
 )
 async def prices_tariff_menu(
@@ -78,10 +78,19 @@ async def prices_tariff_menu(
 
     tariff_id = callback_data.tariff_id
     tariff = await tariff_repo.get_active_tariff_by_id(tariff_id)
-    if not tariff:
+    if not tariff or tariff.is_promo:
         await callback.answer("Тариф не найден или больше не активен", show_alert=True)
         return
     operation = callback_data.operation
+    operation_to_state = {
+        InvoiceOperation.BUY: OrderTariffStates.buy_subscription,
+        InvoiceOperation.EXTEND: OrderTariffStates.extend_subscription,
+        InvoiceOperation.CHANGE: OrderTariffStates.change_subscription,
+    }
+    target_state = operation_to_state.get(operation)
+    if target_state is not None:
+        await state.set_state(target_state)
+
     text = "Выберите срок действия подписки."
 
     await state.update_data(tariff_id=tariff_id)

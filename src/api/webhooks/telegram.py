@@ -34,4 +34,4 @@ async def telegram_webhook(
     update = Update.model_validate(json_data, context={"bot": bot})
 
     await dp.feed_update(bot=bot, update=update)
-    return HTTPException(status_code=status.HTTP_200_OK)
+    return {"ok": True}

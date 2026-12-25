@@ -49,6 +49,8 @@ async def lifespan(app: FastAPI):
     if settings.USE_WEBHOOK:
         if not settings.telegram_web_hook_url:
             raise ValueError("Забыли указать TELEGRAM_WH_BASE_URL в .env!")
+        if not settings.TELEGRAM_SECRET_TOKEN:
+            raise ValueError("Забыли указать TELEGRAM_SECRET_TOKEN в .env!")
         await bot.set_webhook(
             url=settings.telegram_web_hook_url,
             secret_token=settings.TELEGRAM_SECRET_TOKEN,
@@ -69,10 +71,7 @@ async def lifespan(app: FastAPI):
 
     logger.info("Остановка приложения...")
 
-    if settings.USE_WEBHOOK:
-        await bot.delete_webhook()
-        logger.info("Вебхук для Telegram удален")
-    elif "polling_task" in locals():
+    if not settings.USE_WEBHOOK and "polling_task" in locals():
         polling_task.cancel()
         logger.info("Long Polling остановлен")
 

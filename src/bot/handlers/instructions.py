@@ -26,6 +26,9 @@ async def select_platform(callback: CallbackQuery, kb: InlineKB):
 async def instruction_for_platform(
     callback: CallbackQuery, callback_data: InstuctionPlatform, kb: InlineKB
 ):
+    if callback_data.platform not in type(platform_instructions).model_fields:
+        await callback.answer("Инструкция для этой платформы не найдена.", show_alert=True)
+        return
     await callback.answer()
     current_platform = getattr(platform_instructions, callback_data.platform)
     await edit_callback_media(

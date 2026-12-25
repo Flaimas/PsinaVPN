@@ -1,5 +1,8 @@
 from aiogram import Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery
+from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.keyboards.callbacks import TrialCallback
 from src.bot.keyboards.trial_kb import trial_kb
@@ -16,6 +19,7 @@ router = Router()
 @router.callback_query(TrialCallback.filter())
 async def get_trial(
     callback: CallbackQuery,
+    db_session: AsyncSession,
     user_repo: UserRepository,
     tariff_repo: TariffRepository,
     subscription_service: SubscriptionService,
@@ -38,6 +42,9 @@ async def get_trial(
     result = await subscription_service.grant_trial_subscription(
         user=user, tariff=trial_tariff, duration_days=settings.TRIAL_PERIOD_DAYS
     )
+    # Фиксируем триал и подписку в БД до вызовов Telegram API, чтобы не откатить выдачу при сетевом сбое
+    await db_session.commit()
+
     await edit_callback_media(
         callback=callback,
         media=DEFAULT_PHOTO,
@@ -51,4 +58,7 @@ async def get_trial(
         ),
         reply_markup=trial_kb(),
     )
-    await callback.answer()
+    try:
+        await callback.answer()
+    except TelegramAPIError as e:
+        logger.warning("Не удалось ответить на callback после выдачи триала: {}", e)
