@@ -57,52 +57,55 @@ class FakeRemnawaveClient(BaseVPNClient):
     async def get_user_by_id(self, user_id: int) -> RemnawaveUserResponse | None:
         return self.users.get(user_id)
 
+    async def update_user(
+        self, payload: RemnawaveUpdateUser
+    ) -> RemnawaveUserResponse:
+        existing_user: RemnawaveUserResponse | None = self.users.get(payload.id)
 
-async def update_user(self, payload: RemnawaveUpdateUser) -> RemnawaveUserResponse:
-    existing_user: RemnawaveUserResponse | None = self.users.get(payload.id)
+        # 1. Если status передан в payload — берем его.
+        # Если нет и есть existing_user — берем его статус.
+        # Иначе берем дефолтный Status.ACTIVE из Enum.
+        if payload.status is not None:
+            status = payload.status
+        elif existing_user is not None:
+            status = existing_user.status
+        else:
+            status = Status.ACTIVE  # или Status.active в зависимости от твоего Enum
 
-    # 1. Если status передан в payload — берем его.
-    # Если нет и есть existing_user — берем его статус.
-    # Иначе берем дефолтный Status.ACTIVE из Enum.
-    if payload.status is not None:
-        status = payload.status
-    elif existing_user is not None:
-        status = existing_user.status
-    else:
-        status = Status.ACTIVE  # или Status.active в зависимости от твоего Enum
+        expire_at = payload.expire_at or (
+            existing_user.expire_at if existing_user else None
+        )
+        short_uuid = (
+            existing_user.short_uuid if existing_user else uuid.uuid4().hex[:8]
+        )
+        telegram_id = existing_user.telegram_id if existing_user else 0
 
-    expire_at = payload.expire_at or (
-        existing_user.expire_at if existing_user else None
-    )
-    short_uuid = existing_user.short_uuid if existing_user else uuid.uuid4().hex[:8]
-    telegram_id = existing_user.telegram_id if existing_user else 0
+        # 2. Разбор отрядов (squads)
+        if payload.active_internal_squads is not None:
+            squads = [
+                InternalSquad(uuid=u, name="Test Squad")
+                for u in payload.active_internal_squads
+            ]
+        else:
+            squads = existing_user.active_internal_squads if existing_user else []
 
-    # 2. Разбор отрядов (squads)
-    if payload.active_internal_squads is not None:
-        squads = [
-            InternalSquad(uuid=u, name="Test Squad")
-            for u in payload.active_internal_squads
-        ]
-    else:
-        squads = existing_user.active_internal_squads if existing_user else []
+        # 3. Разбор лимита трафика
+        traffic_limit = (
+            payload.traffic_limit_bytes
+            if payload.traffic_limit_bytes is not None
+            else (existing_user.traffic_limit_bytes if existing_user else 0)
+        )
 
-    # 3. Разбор лимита трафика
-    traffic_limit = (
-        payload.traffic_limit_bytes
-        if payload.traffic_limit_bytes is not None
-        else (existing_user.traffic_limit_bytes if existing_user else 0)
-    )
+        updated_user = RemnawaveUserResponse(
+            id=payload.id,
+            short_uuid=short_uuid,
+            telegram_id=telegram_id,
+            status=status,
+            expire_at=expire_at,
+            subscription_url=f"https://fake-vpn.local/sub/{short_uuid}",
+            traffic_limit_bytes=traffic_limit,
+            active_internal_squads=squads,
+        )
 
-    updated_user = RemnawaveUserResponse(
-        id=payload.id,
-        short_uuid=short_uuid,
-        telegram_id=telegram_id,
-        status=status,
-        expire_at=expire_at,
-        subscription_url=f"https://fake-vpn.local/sub/{short_uuid}",
-        traffic_limit_bytes=traffic_limit,
-        active_internal_squads=squads,
-    )
-
-    self.users[payload.id] = updated_user
-    return updated_user
+        self.users[payload.id] = updated_user
+        return updated_user

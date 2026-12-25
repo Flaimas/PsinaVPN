@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from src.core.enums import InvoiceOperation, TariffCategory
+from src.core.enums import InvoiceOperation, SubscriptionStatus, TariffCategory
 from src.database.models.invoice import Invoice
 from src.database.models.subscription import Subscription
 from src.database.models.tariff import Tariff
@@ -175,6 +175,7 @@ async def test_extend_prolongs_panel_user_and_updates_subscription(
         sub_id=50,
         expired_at=panel_response.expire_at,
         daily_rate=Decimal(10),
+        status=SubscriptionStatus.ACTIVE,
     )
 
     assert result.subscription is saved_sub
@@ -258,7 +259,9 @@ async def test_change_updates_panel_and_saves_new_tariff(
         sub_id=50,
         expired_at=panel_response.expire_at,
         tariff_id=7,
+        tariff_category=TariffCategory.WHITELIST,
         daily_rate=Decimal("12.5"),
+        status=SubscriptionStatus.ACTIVE,
     )
 
     assert result.subscription == saved_sub
@@ -291,3 +294,70 @@ async def test_raises_if_invoice_has_no_subscription(
     vpn_client_mock.extend_user_expiration_date.assert_not_called()
     vpn_client_mock.update_user.assert_not_called()
     sub_repo_mock.update_subscription.assert_not_called()
+
+
+async def test_buy_when_user_already_has_subscription_upgrades_instead_of_duplicating(
+    service, tariff, vpn_client_mock, sub_repo_mock
+):
+    existing_sub = Subscription(
+        id=50,
+        tariff_id=4,
+        remnawave_user_id=228,
+        expired_at=datetime.now(UTC) + timedelta(days=2),
+        daily_rate=Decimal(0),
+    )
+    user = User(id=5, telegram_id=555, subscription=existing_sub)
+    invoice = Invoice(
+        id=10,
+        operation=InvoiceOperation.BUY,
+        duration_days=30,
+        amount=300,
+        user=user,
+        tariff=tariff,
+    )
+    panel_response = RemnawaveUserResponse(
+        id=228,
+        short_uuid="abc123",
+        status=Status.ACTIVE,
+        telegram_id=555,
+        active_internal_squads=[],
+        subscription_url="https://fake-vpn.local/sub/abc123",
+        expire_at=datetime.now(UTC) + timedelta(days=30),
+    )
+    vpn_client_mock.update_user.return_value = panel_response
+    sub_repo_mock.update_subscription.return_value = existing_sub
+
+    result = await service.grant_subscription_for_invoice(invoice)
+
+    vpn_client_mock.create_user.assert_not_called()
+    vpn_client_mock.update_user.assert_called_once()
+    assert result.subscription is existing_sub
+
+
+async def test_buy_deletes_panel_user_if_db_insert_fails(
+    service, user, tariff, vpn_client_mock, sub_repo_mock
+):
+    invoice = Invoice(
+        id=11,
+        operation=InvoiceOperation.BUY,
+        duration_days=30,
+        amount=300,
+        user=user,
+        tariff=tariff,
+    )
+    panel_response = RemnawaveUserResponse(
+        id=999,
+        short_uuid="abc123",
+        status=Status.ACTIVE,
+        telegram_id=555,
+        active_internal_squads=[],
+        subscription_url="https://fake-vpn.local/sub/abc123",
+        expire_at=datetime.now(UTC) + timedelta(days=30),
+    )
+    vpn_client_mock.create_user.return_value = panel_response
+    sub_repo_mock.add_subscription.side_effect = RuntimeError("DB failure")
+
+    with pytest.raises(RuntimeError, match="DB failure"):
+        await service.grant_subscription_for_invoice(invoice)
+
+    vpn_client_mock.delete_user.assert_called_once_with(999)
