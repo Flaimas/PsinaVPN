@@ -183,6 +183,10 @@ async def payment_process(
         await callback.answer("Вы уже используете этот тариф!", show_alert=True)
         return
 
+    user_id = user.id
+    # Освобождаем соединение с БД до внешнего сетевого вызова к платёжному провайдеру
+    await db_session.rollback()
+
     try:
         _, payment_url = await payment_service.create_invoice(
             tariff_id=ctx.tariff_id,
@@ -190,7 +194,7 @@ async def payment_process(
             provider_type=ctx.provider,
             amount=ctx.price,
             description=f"Пополнение для {callback.from_user.id}",
-            user_id=user.id,
+            user_id=user_id,
             subscription_id=ctx.user_sub_id,
             operation=ctx.operation,
         )

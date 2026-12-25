@@ -22,6 +22,9 @@ async def referal_menu(
             user_id=user.id
         )
     else:
+        await callback.answer(
+            "Профиль не найден. Пожалуйста, введите /start", show_alert=True
+        )
         return
 
     me = await bot.me()

@@ -5,7 +5,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload, selectinload
 
-from src.core.enums import StageNotification, TariffCategory
+from src.core.enums import StageNotification, SubscriptionStatus, TariffCategory
 from src.database.models.subscription import Subscription
 from src.database.models.subscription_notifications import SubscriptionNotification
 from src.database.models.user import User
@@ -112,6 +112,7 @@ class SubscriptionRepository:
     ) -> list[Subscription]:
         stmt = (
             select(Subscription)
+            .join(Subscription.user)
             .outerjoin(
                 SubscriptionNotification,
                 (SubscriptionNotification.subscription_id == Subscription.id)
@@ -120,10 +121,12 @@ class SubscriptionRepository:
             )
             .where(
                 SubscriptionNotification.id.is_(None),
+                Subscription.status == SubscriptionStatus.ACTIVE,
+                User.is_banned.is_(False),
                 Subscription.expired_at > lower_limit,
                 Subscription.expired_at <= upper_limit,
             )
-            .options(selectinload(Subscription.user))
+            .options(contains_eager(Subscription.user))
             .order_by(Subscription.expired_at)
         )
         result = await self.session.execute(stmt)

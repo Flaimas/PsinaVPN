@@ -39,8 +39,29 @@ class RemnawaveClient(BaseVPNClient):
     async def open(self) -> None:
         if self._client is None:
             self._client = AsyncClient(
-                headers=self.headers, base_url=self.base_url, trust_env=False
+                headers=self.headers,
+                base_url=self.base_url,
+                timeout=httpx.Timeout(10.0, connect=5.0),
+                trust_env=False,
             )
+
+    def _parse_json(self, response: Response) -> dict[str, Any]:
+        try:
+            data = response.json()
+        except json.JSONDecodeError as e:
+            logger.error(
+                "Remnawave API вернул невалидный JSON | URL: {} | Body: {}",
+                response.url,
+                response.text[:500],
+            )
+            raise RemnawaveServerError(
+                "Invalid JSON response from panel", payload=response.text
+            ) from e
+        if not isinstance(data, dict):
+            raise RemnawaveServerError(
+                "Unexpected JSON response format from panel", payload=data
+            )
+        return data
 
     async def _send_request(
         self,
@@ -113,7 +134,7 @@ class RemnawaveClient(BaseVPNClient):
             endpoint="/api/users",
             json_data=payload.model_dump(mode="json", exclude_none=True),
         )
-        data = response.json()
+        data = self._parse_json(response)
         return RemnawaveUserResponse.model_validate(data.get("response", data))
 
     async def delete_user(self, user_id: int) -> bool:
@@ -128,7 +149,7 @@ class RemnawaveClient(BaseVPNClient):
             response = await self._send_request(
                 method="GET", endpoint=f"/api/users/{user_id}"
             )
-            data = response.json()
+            data = self._parse_json(response)
             return RemnawaveUserResponse.model_validate(data.get("response", data))
         except RemnawaveNotFoundError:
             return None
@@ -146,7 +167,7 @@ class RemnawaveClient(BaseVPNClient):
             endpoint="/api/users",
             json_data=json_data,
         )
-        data = response.json()
+        data = self._parse_json(response)
         return RemnawaveUserResponse.model_validate(data.get("response", data))
 
     async def extend_user_expiration_date(
@@ -157,5 +178,5 @@ class RemnawaveClient(BaseVPNClient):
             endpoint=f"/api/users/{user_remnawave_id}/actions/extend",
             json_data={"days": days},
         )
-        data = response.json()
+        data = self._parse_json(response)
         return RemnawaveUserResponse.model_validate(data.get("response", data))

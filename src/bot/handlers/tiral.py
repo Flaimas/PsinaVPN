@@ -39,11 +39,20 @@ async def get_trial(
     if not reserved:
         await callback.answer("Пробрый период уже был использован", show_alert=True)
         return
-    result = await subscription_service.grant_trial_subscription(
-        user=user, tariff=trial_tariff, duration_days=settings.TRIAL_PERIOD_DAYS
-    )
-    # Фиксируем триал и подписку в БД до вызовов Telegram API, чтобы не откатить выдачу при сетевом сбое
+    # Фиксируем резерв триала и освобождаем соединение с БД до вызова Remnawave API
     await db_session.commit()
+
+    try:
+        result = await subscription_service.grant_trial_subscription(
+            user=user, tariff=trial_tariff, duration_days=settings.TRIAL_PERIOD_DAYS
+        )
+        # Фиксируем подписку в БД до вызовов Telegram API, чтобы не откатить выдачу при сетевом сбое
+        await db_session.commit()
+    except Exception:
+        await db_session.rollback()
+        await user_repo.reset_test_used(user_id=user.id)
+        await db_session.commit()
+        raise
 
     await edit_callback_media(
         callback=callback,
