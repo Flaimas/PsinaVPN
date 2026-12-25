@@ -2,7 +2,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from src.core.enums import InvoiceOperation
+from loguru import logger
+
+from src.core.enums import InvoiceOperation, SubscriptionStatus
 from src.database.models.invoice import Invoice
 from src.database.models.subscription import Subscription
 from src.database.models.tariff import Tariff
@@ -50,12 +52,28 @@ class SubscriptionService:
         daily_rate = Decimal(str(invoice.amount)) / invoice.duration_days
 
         if invoice.operation == InvoiceOperation.BUY:
-            result = await self._create_subscription(
-                duration_days=invoice.duration_days,
-                user=invoice.user,
-                tariff=invoice.tariff,
-                daily_rate=daily_rate,
-            )
+            existing_sub = invoice.user.subscription
+            if existing_sub is not None:
+                if existing_sub.tariff_id == invoice.tariff.id:
+                    result = await self._extend_subscription(
+                        user_subscription=existing_sub,
+                        duration_days=invoice.duration_days,
+                        daily_rate=daily_rate,
+                    )
+                else:
+                    result = await self._change_tariff(
+                        invoice=invoice,
+                        user_subscription=existing_sub,
+                        duration_days=invoice.duration_days,
+                        new_tariff=invoice.tariff,
+                    )
+            else:
+                result = await self._create_subscription(
+                    duration_days=invoice.duration_days,
+                    user=invoice.user,
+                    tariff=invoice.tariff,
+                    daily_rate=daily_rate,
+                )
 
         elif invoice.operation == InvoiceOperation.EXTEND:
             if not invoice.subscription:
@@ -106,15 +124,26 @@ class SubscriptionService:
             payload
         )
 
-        subscription = await self.sub_repo.add_subscription(
-            user_id=user.id,
-            tariff_id=tariff.id,
-            tariff_category=tariff.category,
-            sub_url=panel_response.subscription_url,
-            remnawave_user_id=panel_response.id,
-            expired_at=panel_response.expire_at,
-            daily_rate=daily_rate,
-        )
+        try:
+            subscription = await self.sub_repo.add_subscription(
+                user_id=user.id,
+                tariff_id=tariff.id,
+                tariff_category=tariff.category,
+                sub_url=panel_response.subscription_url,
+                remnawave_user_id=panel_response.id,
+                expired_at=panel_response.expire_at,
+                daily_rate=daily_rate,
+            )
+        except Exception:
+            try:
+                await self.vpn_client.delete_user(panel_response.id)
+            except Exception as cleanup_err:  # noqa: BLE001
+                logger.error(
+                    "Не удалось откатить пользователя Remnawave {}: {}",
+                    panel_response.id,
+                    cleanup_err,
+                )
+            raise
         return GrantResult(subscription=subscription)
 
     async def _extend_subscription(
@@ -131,6 +160,7 @@ class SubscriptionService:
             sub_id=user_subscription.id,
             expired_at=panel_response.expire_at,
             daily_rate=daily_rate,
+            status=SubscriptionStatus.ACTIVE,
         )
         return GrantResult(subscription=subscription)
 
@@ -164,7 +194,9 @@ class SubscriptionService:
             sub_id=user_subscription.id,
             expired_at=panel_response.expire_at,
             tariff_id=new_tariff.id,
+            tariff_category=new_tariff.category,
             daily_rate=result.daily_rate,
+            status=SubscriptionStatus.ACTIVE,
         )
         return GrantResult(
             subscription=subscription, converted_days=result.converted_days

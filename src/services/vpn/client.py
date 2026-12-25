@@ -134,10 +134,17 @@ class RemnawaveClient(BaseVPNClient):
             return None
 
     async def update_user(self, payload: RemnawaveUpdateUser) -> RemnawaveUserResponse:
+        json_data = payload.model_dump(mode="json", exclude_none=True)
+        if "external_squad_uuid" in payload.model_fields_set:
+            json_data["externalSquadUuid"] = (
+                str(payload.external_squad_uuid)
+                if payload.external_squad_uuid is not None
+                else None
+            )
         response = await self._send_request(
             method="PATCH",
             endpoint="/api/users",
-            json_data=payload.model_dump(mode="json", exclude_none=True),
+            json_data=json_data,
         )
         data = response.json()
         return RemnawaveUserResponse.model_validate(data.get("response", data))

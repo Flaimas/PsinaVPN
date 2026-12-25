@@ -1,7 +1,7 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramAPIError
@@ -14,6 +14,11 @@ from src.common.bot_photos import DEFAULT_PHOTO
 from src.core.enums import InvoiceOperation
 from src.database.models.subscription import Subscription
 from src.database.models.tariff import Tariff
+
+try:
+    DISPLAY_TZ = ZoneInfo("Europe/Moscow")
+except ZoneInfoNotFoundError:
+    DISPLAY_TZ = timezone(timedelta(hours=3))
 
 
 class NotificationService:
@@ -41,8 +46,12 @@ class NotificationService:
         user_sub: Subscription,
         user_tariff: Tariff | None,
     ) -> None:
-        state = await self._get_state_data(telegram_id=telegram_id)
-        payment_msg_id = state.get("payment_msg_id")
+        state = self.dp.fsm.get_context(
+            self.bot, chat_id=telegram_id, user_id=telegram_id
+        )
+        state_data = await state.get_data()
+        payment_msg_id = state_data.get("payment_msg_id")
+        await state.clear()
 
         builder = InlineKeyboardBuilder()
         if operation == InvoiceOperation.BUY or operation == InvoiceOperation.CHANGE:
@@ -56,7 +65,7 @@ class NotificationService:
             builder.button(text="Хорошо", callback_data="start")
         else:
             logger.error(f"Неизвестный тип операции платежа: {operation}.")
-            return False
+            return
 
         try:
             if payment_msg_id:
@@ -118,7 +127,6 @@ class NotificationService:
 
     async def notify_subscription_expire(self, telegram_id: int, expire_at: datetime):
         now = datetime.now(UTC)
-        DISPLAY_TZ = ZoneInfo("Europe/Moscow")
 
         if expire_at <= now:
             return
