@@ -1,42 +1,42 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class PaymentStatus(str, Enum):
+class PaymentStatus(StrEnum):
     PENDING = "pending"
     PAID = "paid"
     CANCELLED = "cancelled"
 
 
-class PaymentProvider(str, Enum):
+class PaymentProvider(StrEnum):
     YOOKASSA = "yookassa"
     BALANCE = "balance"
 
 
-class TariffCategory(str, Enum):
+class TariffCategory(StrEnum):
     DEFAULT = "default"
     WHITELIST = "whitelist"
 
 
-class InvoiceOperation(str, Enum):
+class InvoiceOperation(StrEnum):
     BUY = "buy"
     EXTEND = "extend"
     CHANGE = "change"
 
 
-class SubscriptionStatus(str, Enum):
+class SubscriptionStatus(StrEnum):
     ACTIVE = "active"
     DISABLED = "disabled"
     LIMITED = "limited"
     EXPIRED = "expired"
 
 
-class StageNotification(str, Enum):
+class StageNotification(StrEnum):
     EXPIRING_3D = "expiring_3d"
     EXPIRING_2D = "expiring_2d"
     EXPIRING_1D = "expiring_1d"
 
 
-class NotificationStatus(str, Enum):
+class NotificationStatus(StrEnum):
     PENDING = "pending"
     SENDING = "sending"
     SENT = "sent"

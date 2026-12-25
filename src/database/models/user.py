@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Numeric, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.config import settings
@@ -31,8 +32,11 @@ class User(Base):
         nullable=True,
         index=True,
     )
-    balance: Mapped[float] = mapped_column(
-        default=settings.START_BALANCE, server_default="0.0", nullable=False
+    balance: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2),
+        default=Decimal(str(settings.START_BALANCE)),
+        server_default="0.00",
+        nullable=False,
     )
     is_banned: Mapped[bool] = mapped_column(
         nullable=False, default=False, server_default="false"

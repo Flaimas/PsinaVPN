@@ -1,6 +1,14 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.core.enums import NotificationStatus, StageNotification
@@ -10,7 +18,10 @@ from .base import Base
 
 class SubscriptionNotification(Base):
     __tablename__ = "subscription_notifications"
-    __table_args__ = (UniqueConstraint("subscription_id", "stage", "expired_at"),)
+    __table_args__ = (
+        UniqueConstraint("subscription_id", "stage", "expired_at"),
+        Index("ix_subscription_notifications_status_id", "status", "id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     subscription_id: Mapped[int] = mapped_column(

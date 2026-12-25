@@ -3,7 +3,9 @@ from typing import Any
 
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject, User
+from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from src.bot.keyboards import InlineKB
@@ -94,7 +96,15 @@ class ShadowBanMiddleware(BaseMiddleware):
 
         user: User | None = data.get("event_from_user")
         if user is not None:
-            is_banned = await self.redis.sismember("banned_users", str(user.id))
+            try:
+                is_banned = await self.redis.sismember("banned_users", str(user.id))
+            except RedisError as e:
+                logger.warning(
+                    "Не удалось проверить бан пользователя {} в Redis: {}",
+                    user.id,
+                    e,
+                )
+                is_banned = False
             if is_banned:
                 return
 

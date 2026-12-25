@@ -11,9 +11,11 @@ async def warm_up_banned_users_cache(
     try:
         async with session_factory() as session:
             banned_users = await UserRepository(session).get_banned_tg_user_ids()
-        await redis_client.delete("banned_users")
-        if banned_users:
-            await redis_client.sadd("banned_users", *banned_users)
+        async with redis_client.pipeline(transaction=True) as pipe:
+            pipe.delete("banned_users")
+            if banned_users:
+                pipe.sadd("banned_users", *(str(uid) for uid in banned_users))
+            await pipe.execute()
 
-    except Exception:
-        logger.error("Не удалось получить забаненых пользователей из базы данных.")
+    except Exception:  # noqa: BLE001
+        logger.exception("Не удалось прогреть кэш забаненных пользователей.")

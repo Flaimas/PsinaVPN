@@ -61,7 +61,7 @@ class UserRepository:
         result = await self.session.execute(stmt)
         return result.scalar_one()
 
-    async def increment_balance(self, user_id: int, amount: Decimal) -> User:
+    async def increment_balance(self, user_id: int, amount: Decimal) -> User | None:
         stmt = (
             update(User)
             .where(User.id == user_id)
@@ -69,7 +69,7 @@ class UserRepository:
             .returning(User)
         )
         result = await self.session.execute(stmt)
-        return result.scalar_one()
+        return result.scalar_one_or_none()
 
     async def mark_test_used_is_unused(self, user_id: int) -> bool:
         stmt = (
@@ -79,3 +79,7 @@ class UserRepository:
         )
         result = await self.session.execute(stmt)
         return result.rowcount > 0  # type: ignore
+
+    async def reset_test_used(self, user_id: int) -> None:
+        stmt = update(User).where(User.id == user_id).values(is_test_used=False)
+        await self.session.execute(stmt)

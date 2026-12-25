@@ -2,6 +2,8 @@ import sys
 
 from loguru import logger
 
+from src.core.config import settings
+
 
 def setup_logging():
     logger.remove()
@@ -16,5 +18,5 @@ def setup_logging():
         sys.stdout,
         colorize=True,
         format=logs_format,
-        level="INFO",
+        level=settings.LOG_LEVEL.upper(),
     )
