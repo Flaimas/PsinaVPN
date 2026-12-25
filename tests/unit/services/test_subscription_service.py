@@ -119,6 +119,7 @@ async def test_buy_creates_panel_user_and_saves_subscription(
     result = await service.grant_subscription_for_invoice(invoice)
 
     payload = vpn_client_mock.create_user.call_args.args[0]
+    assert payload.username == "555_default"
     assert payload.telegram_id == 555
     assert payload.traffic_limit_bytes == 50 * 1024**3
     assert payload.hwid_device_limit == 3

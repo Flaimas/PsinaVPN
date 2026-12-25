@@ -4,11 +4,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from src.core.enums import PaymentProvider
 from src.database.models.invoice import Invoice
 from src.database.models.subscription import Subscription
 from src.database.models.tariff import Tariff
 from src.database.models.user import User
 from src.database.repositories.invoice import InvoiceRepository
+from src.database.repositories.user import UserRepository
 from src.services.bonus import BonusResult, BonusService
 from src.services.notification import NotificationService
 from src.services.payment_processor import ProcessPaymentUseCase
@@ -144,3 +146,38 @@ async def test_execute_rejects_mismatched_verified_amount(
 
     subscription_service_mock.grant_subscription_for_invoice.assert_not_called()
     notifier_mock.notify_payment_success.assert_not_called()
+
+
+async def test_bonus_service_skips_balance_payments(session_mock):
+    user_repo = AsyncMock(spec=UserRepository)
+    service = BonusService(session=session_mock, user_repo=user_repo)
+    invoice = Invoice(
+        id=1,
+        provider=PaymentProvider.BALANCE,
+        amount=Decimal("300.00"),
+        user=User(id=5, telegram_id=555, referrer_id=1),
+    )
+
+    result = await service.process_referral_bonus(invoice)
+
+    assert result is None
+    user_repo.increment_balance.assert_not_called()
+
+
+async def test_bonus_service_quantizes_bonus_and_handles_missing_referrer(session_mock):
+    user_repo = AsyncMock(spec=UserRepository)
+    user_repo.increment_balance.return_value = None
+    service = BonusService(session=session_mock, user_repo=user_repo)
+    invoice = Invoice(
+        id=2,
+        provider=PaymentProvider.YOOKASSA,
+        amount=Decimal("99.99"),
+        user=User(id=5, telegram_id=555, referrer_id=1),
+    )
+
+    result = await service.process_referral_bonus(invoice)
+
+    assert result is None
+    user_repo.increment_balance.assert_called_once_with(
+        user_id=1, amount=Decimal("20.00")
+    )
