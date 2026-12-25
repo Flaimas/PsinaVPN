@@ -4,6 +4,7 @@ from sqlalchemy.orm import selectinload
 
 from src.core.enums import PaymentStatus
 from src.database.models.invoice import Invoice
+from src.database.models.user import User
 from src.scheams.tariff import CreateInvoiceDTO
 
 
@@ -43,7 +44,7 @@ class InvoiceRepository:
             .where(Invoice.id == invoice_id)
             .options(
                 selectinload(Invoice.tariff),
-                selectinload(Invoice.user),
+                selectinload(Invoice.user).selectinload(User.subscription),
                 selectinload(Invoice.subscription),
             )
         )

@@ -10,5 +10,5 @@ session_factory = async_sessionmaker(
 
 
 async def get_session():
-    async with session_factory() as session, session.begin():
+    async with session_factory() as session:
         yield session

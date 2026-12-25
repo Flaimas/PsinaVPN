@@ -16,7 +16,9 @@ from src.services.vpn.client import RemnawaveClient
 
 def get_yookassa_provider() -> YooKassaProvider:
     return YooKassaProvider(
-        shop_id=settings.YOOKASSA_SHOP_ID, secret_key=settings.YOOKASSA_SECRET_KEY
+        shop_id=settings.YOOKASSA_SHOP_ID,
+        secret_key=settings.YOOKASSA_SECRET_KEY,
+        return_url=settings.YOOKASSA_RETURN_URL,
     )
 
 

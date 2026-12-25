@@ -11,6 +11,8 @@ from .yookassa import YooKassaProvider
 def get_payment_providers() -> dict[PaymentProvider, BasePaymentProvider]:
     return {
         PaymentProvider.YOOKASSA: YooKassaProvider(
-            shop_id=settings.YOOKASSA_SHOP_ID, secret_key=settings.YOOKASSA_SECRET_KEY
+            shop_id=settings.YOOKASSA_SHOP_ID,
+            secret_key=settings.YOOKASSA_SECRET_KEY,
+            return_url=settings.YOOKASSA_RETURN_URL,
         ),
     }

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,8 +24,12 @@ class ProcessPaymentUseCase:
         self.notifier: NotificationService = notifier
         self.bonus_service: BonusService = bonus_service
 
-    async def execute(self, provider_payment_id: str) -> bool:
-        async with self.session.begin_nested():
+    async def execute(
+        self,
+        provider_payment_id: str,
+        verified_amount: Decimal | None = None,
+    ) -> bool:
+        async with self.session.begin():
             updated_invoice = await self.invoice_repo.mark_as_paid_if_pending(
                 provider_payment_id=provider_payment_id
             )
@@ -33,12 +39,27 @@ class ProcessPaymentUseCase:
             invoice = await self.invoice_repo.get_with_relations(
                 invoice_id=updated_invoice.id
             )
+            if verified_amount is not None and Decimal(str(invoice.amount)) != verified_amount:
+                logger.error(
+                    "Несовпадение суммы платежа {}: ожидалось {}, получено {}",
+                    provider_payment_id,
+                    invoice.amount,
+                    verified_amount,
+                )
+                raise ValueError(
+                    f"Несовпадение суммы платежа {provider_payment_id}: "
+                    f"{verified_amount} != {invoice.amount}"
+                )
+
             result = await self.subscriprion_service.grant_subscription_for_invoice(
                 invoice=invoice
             )
             invoice.subscription_id = result.subscription.id
             invoice.converted_days = result.converted_days
             user_sub = result.subscription
+            telegram_id = invoice.user.telegram_id
+            operation = invoice.operation
+            user_tariff = invoice.tariff
 
             bonus_result: (
                 BonusResult | None
@@ -52,10 +73,10 @@ class ProcessPaymentUseCase:
                 )
 
             await self.notifier.notify_payment_success(
-                telegram_id=user_sub.user.telegram_id,
-                operation=updated_invoice.operation,
+                telegram_id=telegram_id,
+                operation=operation,
                 user_sub=user_sub,
-                user_tariff=updated_invoice.tariff,
+                user_tariff=user_tariff,
             )
 
         except Exception as e:
