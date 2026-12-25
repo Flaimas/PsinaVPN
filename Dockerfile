@@ -6,4 +6,4 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-cache
 
 COPY . .
-CMD ["uv", "run", "python", "src/main.py"]
+CMD ["uv", "run", "python", "-m", "src.main"]

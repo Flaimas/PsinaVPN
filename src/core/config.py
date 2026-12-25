@@ -38,11 +38,12 @@ class Settings(BaseSettings):
     PAYMENT_PROVIDERS: tuple[PaymentProvider, ...] = (PaymentProvider.YOOKASSA,)
     YOOKASSA_SHOP_ID: str
     YOOKASSA_SECRET_KEY: str
+    YOOKASSA_RETURN_URL: str | None = None
 
     TRIAL_TARIFF_ID: int
     TRIAL_PERIOD_DAYS: int = 5
 
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     @field_validator("REMNAWAVE_BASE_URL", mode="before")
     @classmethod
