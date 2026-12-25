@@ -1,5 +1,6 @@
 from abc import abstractmethod
 from dataclasses import dataclass
+from decimal import Decimal
 
 
 @dataclass
@@ -14,7 +15,7 @@ class BasePaymentProvider:
 
     @abstractmethod
     async def create_payment(
-        self, amount: float, description: str, user_id: int, **kwargs
+        self, amount: Decimal | float, description: str, user_id: int, **kwargs
     ) -> PaymentInvoiceResult:
         """Создать счет и получить ссылку на оплату"""
 

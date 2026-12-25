@@ -23,7 +23,7 @@ class YooKassaProvider(BasePaymentProvider):
         )
 
     async def create_payment(
-        self, amount: float, description: str, user_id: int, **kwargs
+        self, amount: Decimal | float, description: str, user_id: int, **kwargs
     ):
         payload = {
             "amount": {"value": f"{amount:.2f}", "currency": "RUB"},

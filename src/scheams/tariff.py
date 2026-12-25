@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,7 +15,7 @@ class CreateInvoiceDTO(StrictDTO):
     tariff_id: int
     provider: PaymentProvider
     provider_payment_id: str
-    amount: float
+    amount: Decimal
     duration_days: int
     operation: InvoiceOperation
     status: PaymentStatus = PaymentStatus.PENDING

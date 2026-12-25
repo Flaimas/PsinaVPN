@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from src.core.enums import InvoiceOperation, PaymentProvider
 from src.database.models.invoice import Invoice
 from src.database.repositories.invoice import InvoiceRepository
@@ -24,7 +26,7 @@ class PaymentService:
     async def create_invoice(
         self,
         provider_type: PaymentProvider,
-        amount: float,
+        amount: Decimal | float,
         period: int,
         description: str,
         user_id: int,
@@ -34,9 +36,10 @@ class PaymentService:
     ) -> tuple[Invoice, str]:
 
         provider = self._get_provider(provider_type)
+        decimal_amount = Decimal(str(amount))
 
         payment_data = await provider.create_payment(
-            amount=amount, description=description, user_id=user_id
+            amount=decimal_amount, description=description, user_id=user_id
         )
 
         invoice_dto = CreateInvoiceDTO(
@@ -45,7 +48,7 @@ class PaymentService:
             tariff_id=tariff_id,
             provider=provider_type,
             provider_payment_id=str(payment_data.invoice_id),
-            amount=amount,
+            amount=decimal_amount,
             operation=operation,
             subscription_id=subscription_id,
         )

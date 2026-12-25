@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.enums import PaymentProvider
 from src.database.models.invoice import Invoice
 from src.database.repositories.user import UserRepository
 
@@ -19,12 +20,19 @@ class BonusService:
         self.user_repo: UserRepository = user_repo
 
     async def process_referral_bonus(self, invoice: Invoice) -> BonusResult | None:
+        if invoice.provider == PaymentProvider.BALANCE:
+            return None
+
         referrer_id = invoice.user.referrer_id
         if referrer_id is None:
             return None
 
-        bonus_amount = invoice.amount * Decimal("0.20")
+        bonus_amount = (Decimal(str(invoice.amount)) * Decimal("0.20")).quantize(
+            Decimal("0.01")
+        )
         referrer = await self.user_repo.increment_balance(
             user_id=referrer_id, amount=bonus_amount
         )
+        if referrer is None:
+            return None
         return BonusResult(referrer_tg_id=referrer.telegram_id, amount=bonus_amount)

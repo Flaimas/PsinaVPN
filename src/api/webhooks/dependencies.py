@@ -1,7 +1,7 @@
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.config import settings
+from src.core.enums import PaymentProvider
 from src.database.connection import get_session
 from src.database.repositories.invoice import InvoiceRepository
 from src.database.repositories.subscription import SubscriptionRepository
@@ -14,12 +14,8 @@ from src.services.subscription import SubscriptionService
 from src.services.vpn.client import RemnawaveClient
 
 
-def get_yookassa_provider() -> YooKassaProvider:
-    return YooKassaProvider(
-        shop_id=settings.YOOKASSA_SHOP_ID,
-        secret_key=settings.YOOKASSA_SECRET_KEY,
-        return_url=settings.YOOKASSA_RETURN_URL,
-    )
+def get_yookassa_provider(request: Request) -> YooKassaProvider:
+    return request.app.state.providers[PaymentProvider.YOOKASSA]
 
 
 def get_vpn_client(request: Request) -> RemnawaveClient:

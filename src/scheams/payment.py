@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict
 
 from src.core.enums import InvoiceOperation, PaymentProvider
@@ -10,7 +12,7 @@ class PaymentContext(BaseModel):
     user: User
     tariff_id: int
     provider: PaymentProvider
-    price: float
+    price: Decimal
     period: int
     operation: InvoiceOperation
     user_sub_id: int | None = None
